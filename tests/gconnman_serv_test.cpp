@@ -6,6 +6,7 @@
 #include <iostream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "thread_bundle.hpp"
 
@@ -103,16 +104,21 @@ TEST(Connman, setNameServers) {
                         std::cout << "onPropertyChange:\n";
                         std::cout << properties;
                     });
-                    serv->setNameServers(
-                        {"8.8.8.8", "4.4.4.4"},
-                        [name, main_tid, loop_tid](auto success) {
-                            const auto callback_tid =
-                                std::this_thread::get_id();
-                            EXPECT_NE(callback_tid, main_tid);
-                            EXPECT_NE(callback_tid, loop_tid);
-                            EXPECT_TRUE(success) << "Set setNameServers for "
-                                                 << name << " did not succeed";
-                        });
+                    const std::vector<std::string> name_servers{"8.8.8.8",
+                                                                "4.4.4.4"};
+                    serv->setNameServers(name_servers, [serv, name,
+                                                        name_servers, main_tid,
+                                                        loop_tid](
+                                                           auto success) {
+                        const auto callback_tid = std::this_thread::get_id();
+                        EXPECT_NE(callback_tid, main_tid);
+                        EXPECT_NE(callback_tid, loop_tid);
+                        EXPECT_TRUE(success) << "Set setNameServers for "
+                                             << name << " did not succeed";
+                        EXPECT_EQ(
+                            serv->properties().getNameserversConfiguration(),
+                            name_servers);
+                    });
                 }
             }
         };
