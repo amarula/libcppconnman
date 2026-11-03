@@ -18,6 +18,7 @@ using Type = Amarula::DBus::G::Connman::TechProperties::Type;
 using ServType = Amarula::DBus::G::Connman::ServProperties::Type;
 using IPv4 = Amarula::DBus::G::Connman::IPv4;
 using IPv6 = Amarula::DBus::G::Connman::IPv6;
+using Proxy = Amarula::DBus::G::Connman::Proxy;
 
 TEST(Connman, getServs) {
     bool called = false;
@@ -375,6 +376,117 @@ TEST(Connman, setIPv6Configuration) {
                                 << "Set setIPv6Configuration auto for " << name
                                 << " did not succeed";
                         });
+                    });
+                }
+            }
+        };
+
+        if (manager->services().empty()) {
+            manager->onServicesChanged(do_on_servs);
+        } else {
+            do_on_servs(manager->services(), false);
+        }
+    }
+    ASSERT_TRUE(called) << "ServicesChanged callback was never called";
+}
+
+TEST(Connman, setProxyConfiguration) {
+    bool called = false;
+    {
+        const ThreadBundle thread_bundle;
+        const Connman connman;
+        const auto manager = connman.manager();
+
+        auto do_on_servs = [&called, main_tid = thread_bundle.main_tid,
+                            loop_tid = thread_bundle.loop_tid](
+                               const auto& services,
+                               const bool check_thread_id = true) {
+            if (!called) {
+                called = true;
+                if (check_thread_id) {
+                    const auto callback_tid = std::this_thread::get_id();
+                    EXPECT_NE(callback_tid, main_tid);
+                    EXPECT_NE(callback_tid, loop_tid);
+                }
+                ASSERT_FALSE(services.empty());
+                for (const auto& serv : services) {
+                    const auto props = serv->properties();
+                    const auto name = props.getName();
+                    std::cout << props;
+                    serv->onPropertyChanged([](const auto& properties) {
+                        std::cout << "onPropertyChange:\n";
+                        std::cout << properties;
+                    });
+                    const auto proxy_config =
+                        Proxy(Proxy::Method::Manual, "",
+                              {"proxy.example.com:8080"}, {"localhost"});
+                    serv->setProxy(proxy_config, [serv, name, proxy_config,
+                                                  main_tid,
+                                                  loop_tid](auto success) {
+                        const auto callback_tid = std::this_thread::get_id();
+                        EXPECT_NE(callback_tid, main_tid);
+                        EXPECT_NE(callback_tid, loop_tid);
+                        EXPECT_TRUE(success)
+                            << "Set setProxyConfiguration manual for " << name
+                            << " did not succeed";
+                        const auto manual =
+                            serv->properties().getProxyConfiguration();
+                        EXPECT_TRUE(manual.has_value());
+                        if (manual) {
+                            EXPECT_EQ(manual->getMethod(),
+                                      Proxy::Method::Manual);
+                            EXPECT_EQ(manual->getServers(),
+                                      proxy_config.getServers());
+                            EXPECT_EQ(manual->getExcludes(),
+                                      proxy_config.getExcludes());
+                        }
+                        const std::string pac_url =
+                            "http://proxy.example.com/proxy.pac";
+                        serv->setProxy(
+                            Proxy(Proxy::Method::Auto, pac_url),
+                            [serv, name, pac_url, main_tid,
+                             loop_tid](auto success) {
+                                const auto callback_tid =
+                                    std::this_thread::get_id();
+                                EXPECT_NE(callback_tid, main_tid);
+                                EXPECT_NE(callback_tid, loop_tid);
+                                EXPECT_TRUE(success)
+                                    << "Set setProxyConfiguration auto for "
+                                    << name << " did not succeed";
+                                const auto automatic =
+                                    serv->properties().getProxyConfiguration();
+                                EXPECT_TRUE(automatic.has_value());
+                                if (automatic) {
+                                    EXPECT_EQ(automatic->getMethod(),
+                                              Proxy::Method::Auto);
+                                    // connman does not store the URL of a
+                                    // hidden service, which has no name.
+                                    if (!name.empty()) {
+                                        EXPECT_EQ(automatic->getUrl(), pac_url);
+                                    }
+                                }
+                                serv->setProxy(
+                                    Proxy(Proxy::Method::Direct),
+                                    [serv, name, main_tid,
+                                     loop_tid](auto success) {
+                                        const auto callback_tid =
+                                            std::this_thread::get_id();
+                                        EXPECT_NE(callback_tid, main_tid);
+                                        EXPECT_NE(callback_tid, loop_tid);
+                                        EXPECT_TRUE(success)
+                                            << "Set setProxyConfiguration "
+                                               "direct for "
+                                            << name << " did not succeed";
+                                        const auto direct =
+                                            serv->properties()
+                                                .getProxyConfiguration();
+                                        EXPECT_TRUE(direct.has_value());
+                                        if (direct) {
+                                            EXPECT_EQ(direct->getMethod(),
+                                                      Proxy::Method::Direct);
+                                        }
+                                    });
+                            });
                     });
                 }
             }

@@ -66,6 +66,7 @@ constexpr auto TIMESERVERS_CONFIGURATION_STR = "Timeservers.Configuration";
 constexpr auto DOMAINS_CONFIGURATION_STR = "Domains.Configuration";
 constexpr auto IPV4_CONFIGURATION_STR = "IPv4.Configuration";
 constexpr auto IPV6_CONFIGURATION_STR = "IPv6.Configuration";
+constexpr auto PROXY_CONFIGURATION_STR = "Proxy.Configuration";
 
 // Manager interface
 constexpr auto MANAGER_INTERFACE = "net.connman.Manager";
