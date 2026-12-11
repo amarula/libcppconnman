@@ -6,7 +6,7 @@ option(BUILD_CONNMAN "Build Connman Proxy" OFF)
 
 project(
   GDbusCpp
-  VERSION 2.0.0
+  VERSION 2.1.0
   DESCRIPTION ""
   LANGUAGES C CXX)
 
